@@ -225,11 +225,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
 
     private String getGameFolderStatus() {
-        if (gameTreeUri == null) return "GAME DATA: NOT SELECTED";
         String folder = gameTreeUri == null ? "GAME FOLDER: NOT SELECTED" :
             (hasGameFiles(gameTreeUri) ? "GAME FOLDER: DEFAULT.XBE + DATA FOUND" : "GAME FOLDER: REQUIRED FILES NOT FOUND");
         String iso = gameIsoUri == null ? "ISO: NOT SELECTED" : "ISO: " + getDisplayName(gameIsoUri);
-        return folder + "\n" + iso;
+        return folder + "\\n" + iso;
     }
 
     private void chooseGameFolder() {
