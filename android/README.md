@@ -16,3 +16,17 @@ To make the original game playable, the project still needs a compatible game ru
 
 ## Build
 GitHub Actions builds an ARM64 debug APK using JDK 17, Gradle 8.9, Android SDK 35, NDK 27.2.12479018 and CMake 3.22.1.
+
+
+## New control and game-source options
+
+- Select an extracted game folder and check for `DEFAULT.XBE` plus `DATA`.
+- Select an `.iso` file through Android's document picker. The URI is saved for later access; this is file selection only, not proof that the game can boot.
+- Tactical HUD has additional touch-action slots and a control appearance workshop.
+- Button appearance presets: military rectangle, rounded, square, pill, and tactical.
+- Button size and opacity are saved in app preferences.
+- The launcher emblem was redesigned as an original helmet-and-medal crest.
+
+## Runtime status
+
+The current APK remains an Android shell and input/HUD foundation. It does **not** contain an Xbox CPU/JIT, Xbox kernel/HLE, Direct3D-to-Vulkan renderer, game audio runtime, or a working ISO/XISO loader. Selecting an ISO or folder does not launch the mission. A compatible, license-compliant Android Xbox runtime must be integrated and tested before claiming gameplay support.
