@@ -1,103 +1,77 @@
 package com.matrix.mohandroid;
 
 import android.app.Activity;
-import android.os.Bundle;
-import android.os.Build;
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.DocumentsContract;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 public final class MainActivity extends Activity implements SensorEventListener {
+    private static final int REQUEST_GAME_FOLDER = 4101;
+    private static final String PREFS = "moh_android_settings";
+    private static final String KEY_GAME_TREE = "game_tree_uri";
+
     static { System.loadLibrary("moh_android_bridge"); }
 
     private static native void nativeSetAxes(float moveX, float moveY, float lookX, float lookY);
     private static native void nativeSetGyro(float x, float y, float z);
+    private static native void nativeSetAction(int action, boolean pressed);
     private static native String nativeGetStatus();
 
     private SensorManager sensors;
     private Sensor gyro;
+    private SharedPreferences prefs;
+    private Uri gameTreeUri;
+    private TextView homeStatus;
+    private float sensitivity = 1.0f;
+    private boolean gyroEnabled = true;
+
+    private final int bg = Color.rgb(10, 14, 19);
+    private final int panel = Color.rgb(24, 32, 42);
+    private final int panel2 = Color.rgb(34, 45, 58);
+    private final int gold = Color.rgb(201, 166, 99);
+    private final int white = Color.rgb(239, 242, 245);
+    private final int muted = Color.rgb(164, 176, 188);
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        hideSystemUi();
-
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        sensitivity = prefs.getFloat("sensitivity", 1.0f);
+        gyroEnabled = prefs.getBoolean("gyro", true);
+        String saved = prefs.getString(KEY_GAME_TREE, null);
+        if (saved != null) gameTreeUri = Uri.parse(saved);
         sensors = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         gyro = sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
-        root.setPadding(24, 20, 24, 20);
-        root.setBackgroundColor(Color.rgb(12, 16, 22));
-
-        TextView title = new TextView(this);
-        title.setText("MEDAL OF HONOR\nEUROPEAN ASSAULT");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(25);
-        title.setGravity(Gravity.CENTER);
-
-        TextView subtitle = new TextView(this);
-        subtitle.setText("ANDROID FOUNDATION");
-        subtitle.setTextColor(Color.rgb(190, 160, 105));
-        subtitle.setTextSize(14);
-        subtitle.setGravity(Gravity.CENTER);
-
-        TextView status = new TextView(this);
-        status.setText(nativeGetStatus());
-        status.setTextColor(Color.LTGRAY);
-        status.setTextSize(12);
-        status.setGravity(Gravity.CENTER);
-
-        LinearLayout pads = new LinearLayout(this);
-        pads.setOrientation(LinearLayout.HORIZONTAL);
-        pads.setGravity(Gravity.CENTER);
-        View movement = makePad("MOVEMENT", false);
-        View camera = makePad("CAMERA", true);
-        pads.addView(movement, new LinearLayout.LayoutParams(0, 220, 1));
-        pads.addView(camera, new LinearLayout.LayoutParams(0, 220, 1));
-
-        root.addView(title);
-        root.addView(subtitle);
-        root.addView(status);
-        root.addView(pads, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(root);
+        showHome();
     }
 
-    private View makePad(String label, boolean look) {
-        TextView pad = new TextView(this);
-        pad.setText(label + "\n\nTouch and drag");
-        pad.setTextColor(Color.WHITE);
-        pad.setTextSize(14);
-        pad.setGravity(Gravity.CENTER);
-        pad.setBackgroundColor(Color.rgb(35, 45, 58));
-        pad.setOnTouchListener((v, e) -> {
-            float x = 0f, y = 0f;
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN ||
-                e.getActionMasked() == MotionEvent.ACTION_MOVE) {
-                x = (e.getX() / Math.max(1f, v.getWidth())) * 2f - 1f;
-                y = 1f - (e.getY() / Math.max(1f, v.getHeight())) * 2f;
-            }
-            if (look) nativeSetAxes(0f, 0f, x, y);
-            else nativeSetAxes(x, y, 0f, 0f);
-            if (e.getActionMasked() == MotionEvent.ACTION_UP ||
-                e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-                nativeSetAxes(0f, 0f, 0f, 0f);
-            }
-            return true;
-        });
-        return pad;
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     private void hideSystemUi() {
@@ -115,20 +89,315 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }
     }
 
+    private LinearLayout column() {
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
+        v.setPadding(dp(18), dp(18), dp(18), dp(18));
+        v.setBackgroundColor(bg);
+        return v;
+    }
+
+    private TextView text(String value, float size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(null, 1);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        return t;
+    }
+
+    private Button button(String label, boolean primary, Runnable action) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(15);
+        b.setTextColor(primary ? Color.BLACK : white);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary ? gold : panel2));
+        b.setMinHeight(dp(50));
+        b.setOnClickListener(v -> action.run());
+        return b;
+    }
+
+    private void addGap(LinearLayout root, int height) {
+        View gap = new View(this);
+        root.addView(gap, new LinearLayout.LayoutParams(1, dp(height)));
+    }
+
+    private void addButton(LinearLayout root, String label, boolean primary, Runnable action) {
+        Button b = button(label, primary, action);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
+        lp.bottomMargin = dp(10);
+        root.addView(b, lp);
+    }
+
+    private void addCard(LinearLayout root, View child) {
+        child.setBackgroundTintList(android.content.res.ColorStateList.valueOf(panel));
+        child.setBackgroundColor(panel);
+        child.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = dp(12);
+        root.addView(child, lp);
+    }
+
+    private void showHome() {
+        LinearLayout root = column();
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout content = column();
+        content.setPadding(dp(8), dp(8), dp(8), dp(8));
+
+        TextView eyebrow = text("ANDROID ARM64 PROJECT", 12, gold, true);
+        eyebrow.setGravity(Gravity.CENTER);
+        content.addView(eyebrow);
+        addGap(content, 8);
+
+        TextView title = text("MEDAL OF HONOR", 27, white, true);
+        title.setGravity(Gravity.CENTER);
+        content.addView(title);
+        TextView subtitle = text("EUROPEAN ASSAULT", 19, gold, true);
+        subtitle.setGravity(Gravity.CENTER);
+        content.addView(subtitle);
+        addGap(content, 18);
+
+        homeStatus = text(getGameFolderStatus() + "\n\n" + nativeGetStatus(), 13, muted, false);
+        addCard(content, homeStatus);
+
+        addButton(content, "SELECT GAME DATA FOLDER", true, this::chooseGameFolder);
+        addButton(content, "CONTROL LAYOUT PREVIEW", false, this::showControls);
+        addButton(content, "GRAPHICS & DEVICE SETTINGS", false, this::showSettings);
+        addButton(content, "CHECK GAME START", false, this::checkGameStart);
+
+        TextView note = text(
+            "Current build: Android app foundation. The original game runtime is not connected yet.",
+            12, muted, false);
+        note.setGravity(Gravity.CENTER);
+        content.addView(note);
+        scroll.addView(content);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        hideSystemUi();
+    }
+
+    private String getGameFolderStatus() {
+        if (gameTreeUri == null) return "GAME DATA: NOT SELECTED";
+        return hasGameFiles(gameTreeUri)
+            ? "GAME DATA: DEFAULT.XBE + DATA FOUND"
+            : "GAME DATA: FOLDER SELECTED — REQUIRED FILES NOT FOUND";
+    }
+
+    private void chooseGameFolder() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, REQUEST_GAME_FOLDER);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_GAME_FOLDER && resultCode == RESULT_OK && data != null) {
+            Uri uri = data.getData();
+            if (uri != null) {
+                try {
+                    getContentResolver().takePersistableUriPermission(
+                        uri, data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) { }
+                gameTreeUri = uri;
+                prefs.edit().putString(KEY_GAME_TREE, uri.toString()).apply();
+                showHome();
+                Toast.makeText(this, hasGameFiles(uri)
+                    ? "Game folder verified" : "Folder selected; DEFAULT.XBE or DATA was not found",
+                    Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private boolean hasGameFiles(Uri tree) {
+        Cursor cursor = null;
+        boolean xbe = false, dataDir = false;
+        try {
+            String rootId = DocumentsContract.getTreeDocumentId(tree);
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, rootId);
+            cursor = getContentResolver().query(children,
+                new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                             DocumentsContract.Document.COLUMN_MIME_TYPE},
+                null, null, null);
+            if (cursor == null) return false;
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(0);
+                String mime = cursor.getString(1);
+                if (name != null && name.equalsIgnoreCase("DEFAULT.XBE")) xbe = true;
+                if (name != null && name.equalsIgnoreCase("DATA") &&
+                    DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) dataDir = true;
+            }
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        return xbe && dataDir;
+    }
+
+    private void checkGameStart() {
+        if (gameTreeUri == null || !hasGameFiles(gameTreeUri)) {
+            new AlertDialog.Builder(this)
+                .setTitle("Game files not ready")
+                .setMessage("Select the extracted MOH_FILES folder containing DEFAULT.XBE and DATA.")
+                .setPositiveButton("OK", null).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("Game data detected")
+            .setMessage("The extracted Xbox game files are present. The Android game runtime and renderer are not connected in this build, so a playable mission cannot start yet.")
+            .setPositiveButton("OK", null).show();
+    }
+
+    private void showSettings() {
+        LinearLayout root = column();
+        addButton(root, "BACK", false, this::showHome);
+        root.addView(text("DEVICE & GRAPHICS SETTINGS", 21, white, true));
+        addGap(root, 12);
+
+        root.addView(text("Target frame-rate preference", 15, gold, true));
+        LinearLayout fpsRow = new LinearLayout(this);
+        fpsRow.setOrientation(LinearLayout.HORIZONTAL);
+        int selectedFps = prefs.getInt("fps", 60);
+        for (int fps : new int[]{30, 60, 120}) {
+            Button b = button(fps + " FPS", selectedFps == fps, () -> {
+                prefs.edit().putInt("fps", fps).apply();
+                showSettings();
+            });
+            fpsRow.addView(b, new LinearLayout.LayoutParams(0, dp(48), 1));
+        }
+        root.addView(fpsRow);
+        addGap(root, 18);
+
+        root.addView(text("Graphics preset (saved for the future renderer)", 15, gold, true));
+        String[] presets = {"LOW", "MEDIUM", "HIGH"};
+        String current = prefs.getString("quality", "MEDIUM");
+        for (String preset : presets) {
+            addButton(root, (current.equals(preset) ? "✓ " : "") + preset,
+                current.equals(preset), () -> {
+                    prefs.edit().putString("quality", preset).apply();
+                    showSettings();
+                });
+        }
+
+        CheckBox gyroBox = new CheckBox(this);
+        gyroBox.setText("Enable gyroscope look");
+        gyroBox.setTextColor(white);
+        gyroBox.setChecked(gyroEnabled);
+        gyroBox.setOnCheckedChangeListener((v, checked) -> {
+            gyroEnabled = checked;
+            prefs.edit().putBoolean("gyro", checked).apply();
+        });
+        root.addView(gyroBox);
+        addGap(root, 8);
+
+        root.addView(text("Touch / gyro sensitivity", 15, gold, true));
+        SeekBar seek = new SeekBar(this);
+        seek.setMax(200);
+        seek.setProgress(Math.max(10, Math.min(200, (int)(sensitivity * 100))));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int value, boolean user) {
+                sensitivity = Math.max(0.1f, value / 100f);
+            }
+            public void onStartTrackingTouch(SeekBar s) { }
+            public void onStopTrackingTouch(SeekBar s) {
+                prefs.edit().putFloat("sensitivity", sensitivity).apply();
+            }
+        });
+        root.addView(seek);
+        addGap(root, 12);
+        root.addView(text("These preferences are stored on the device. FPS and quality take effect only after the game renderer is integrated.",
+            12, muted, false));
+        setContentView(root);
+        hideSystemUi();
+    }
+
+    private void showControls() {
+        LinearLayout root = column();
+        addButton(root, "BACK", false, this::showHome);
+        root.addView(text("TOUCH CONTROL LAYOUT", 21, white, true));
+        root.addView(text("Preview only — input is forwarded to the native bridge, but no game runtime consumes it yet.",
+            12, muted, false));
+        addGap(root, 12);
+
+        LinearLayout playArea = new LinearLayout(this);
+        playArea.setOrientation(LinearLayout.HORIZONTAL);
+        playArea.setGravity(Gravity.CENTER);
+        View move = makePad("MOVE", false);
+        View look = makePad("LOOK", true);
+        playArea.addView(move, new LinearLayout.LayoutParams(0, dp(230), 1));
+        playArea.addView(look, new LinearLayout.LayoutParams(0, dp(230), 1));
+        root.addView(playArea, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER);
+        addActionButton(actions, "JUMP", 1);
+        addActionButton(actions, "HEAL", 2);
+        addActionButton(actions, "ADRENALINE", 3);
+        addActionButton(actions, "INTERACT", 4);
+        root.addView(actions);
+        setContentView(root);
+        hideSystemUi();
+    }
+
+    private View makePad(String label, boolean look) {
+        TextView pad = text(label + "\n\nDRAG", 15, white, true);
+        pad.setGravity(Gravity.CENTER);
+        pad.setBackgroundColor(panel2);
+        pad.setOnTouchListener((v, e) -> {
+            int action = e.getActionMasked();
+            float x = 0f, y = 0f;
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                x = ((e.getX() / Math.max(1f, v.getWidth())) * 2f - 1f) * sensitivity;
+                y = (1f - (e.getY() / Math.max(1f, v.getHeight())) * 2f) * sensitivity;
+            }
+            if (look) nativeSetAxes(0f, 0f, x, y);
+            else nativeSetAxes(x, y, 0f, 0f);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                nativeSetAxes(0f, 0f, 0f, 0f);
+            }
+            return true;
+        });
+        return pad;
+    }
+
+    private void addActionButton(LinearLayout row, String label, int actionId) {
+        Button b = button(label, false, () -> nativeSetAction(actionId, true));
+        b.setTextSize(10);
+        b.setOnTouchListener((v, e) -> {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN) nativeSetAction(actionId, true);
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL)
+                nativeSetAction(actionId, false);
+            return true;
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(54), 1);
+        lp.setMargins(dp(2), 0, dp(2), 0);
+        row.addView(b, lp);
+    }
+
     @Override protected void onResume() {
         super.onResume();
         hideSystemUi();
-        if (gyro != null) sensors.registerListener(this, gyro, SensorManager.SENSOR_DELAY_GAME);
+        if (gyroEnabled && gyro != null)
+            sensors.registerListener(this, gyro, SensorManager.SENSOR_DELAY_GAME);
     }
 
     @Override protected void onPause() {
         if (sensors != null) sensors.unregisterListener(this);
+        nativeSetAxes(0f, 0f, 0f, 0f);
+        for (int i = 1; i <= 4; i++) nativeSetAction(i, false);
         super.onPause();
     }
 
     @Override public void onSensorChanged(SensorEvent event) {
-        if (event.sensor.getType() == Sensor.TYPE_GYROSCOPE) {
-            nativeSetGyro(event.values[0], event.values[1], event.values[2]);
+        if (gyroEnabled && event.sensor.getType() == Sensor.TYPE_GYROSCOPE) {
+            nativeSetGyro(event.values[0] * sensitivity,
+                          event.values[1] * sensitivity,
+                          event.values[2] * sensitivity);
         }
     }
 
