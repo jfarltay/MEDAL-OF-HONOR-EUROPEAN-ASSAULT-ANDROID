@@ -428,7 +428,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 nativeSetAction(actionId, false);
             return true;
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(54), 1);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1);
         lp.setMargins(dp(2), 0, dp(2), 0);
         row.addView(b, lp);
     }
