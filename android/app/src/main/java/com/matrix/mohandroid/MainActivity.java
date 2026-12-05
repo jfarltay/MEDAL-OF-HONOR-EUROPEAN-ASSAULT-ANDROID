@@ -651,22 +651,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
 
     private View makePad(String label, boolean look) {
-        TextView pad = text(label + "\n\nDRAG", 15, white, true);
-        pad.setGravity(Gravity.CENTER);
-        pad.setBackgroundColor(panel2);
-        pad.setOnTouchListener((v, e) -> {
-            int action = e.getActionMasked();
-            float x = 0f, y = 0f;
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-                x = ((e.getX() / Math.max(1f, v.getWidth())) * 2f - 1f) * sensitivity;
-                y = (1f - (e.getY() / Math.max(1f, v.getHeight())) * 2f) * sensitivity;
-            }
-            if (look) nativeSetAxes(0f, 0f, x, y);
-            else nativeSetAxes(x, y, 0f, 0f);
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                nativeSetAxes(0f, 0f, 0f, 0f);
-            }
-            return true;
+        TacticalPadView pad = new TacticalPadView(this, label, look);
+        pad.setAxisListener((x, y) -> {
+            if (look) nativeSetAxes(0f, 0f, x * sensitivity, y * sensitivity);
+            else nativeSetAxes(x * sensitivity, y * sensitivity, 0f, 0f);
         });
         return pad;
     }
