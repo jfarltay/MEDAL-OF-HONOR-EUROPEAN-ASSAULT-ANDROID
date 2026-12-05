@@ -33,8 +33,10 @@ import android.widget.Toast;
 
 public final class MainActivity extends Activity implements SensorEventListener {
     private static final int REQUEST_GAME_FOLDER = 4101;
+    private static final int REQUEST_GAME_ISO = 4102;
     private static final String PREFS = "moh_android_settings";
     private static final String KEY_GAME_TREE = "game_tree_uri";
+    private static final String KEY_GAME_ISO = "game_iso_uri";
 
     static { System.loadLibrary("moh_android_bridge"); }
 
@@ -47,6 +49,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Sensor gyro;
     private SharedPreferences prefs;
     private Uri gameTreeUri;
+    private Uri gameIsoUri;
     private TextView homeStatus;
     private float sensitivity = 1.0f;
     private boolean gyroEnabled = true;
@@ -66,6 +69,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         gyroEnabled = prefs.getBoolean("gyro", true);
         String saved = prefs.getString(KEY_GAME_TREE, null);
         if (saved != null) gameTreeUri = Uri.parse(saved);
+        String savedIso = prefs.getString(KEY_GAME_ISO, null);
+        if (savedIso != null) gameIsoUri = Uri.parse(savedIso);
         sensors = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         gyro = sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
         showHome();
@@ -118,9 +123,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
             GradientDrawable.Orientation.TOP_BOTTOM,
             primary ? new int[]{Color.rgb(224, 190, 121), Color.rgb(139, 101, 48)}
                     : new int[]{Color.rgb(53, 62, 70), Color.rgb(22, 29, 36)});
-        shape.setCornerRadius(dp(8));
+        int buttonStyle = prefs == null ? 0 : prefs.getInt("button_style", 0);
+        float[] corners = {4f, 18f, 0f, 26f, 11f};
+        shape.setCornerRadius(dp(corners[Math.max(0, Math.min(corners.length - 1, buttonStyle))]));
         shape.setStroke(dp(1), primary ? Color.rgb(238, 210, 154) : Color.rgb(105, 91, 67));
         b.setBackground(shape);
+        int opacity = prefs == null ? 100 : prefs.getInt("button_opacity", 92);
+        b.setAlpha(Math.max(0.3f, Math.min(1f, opacity / 100f)));
         b.setMinHeight(dp(50));
         b.setElevation(dp(3));
         b.setOnClickListener(v -> action.run());
@@ -181,7 +190,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
         addButton(content, "▶  MISSION BRIEFING / START CHECK", true, this::checkGameStart);
         addButton(content, "▣  SELECT GAME DATA FOLDER", false, this::chooseGameFolder);
+        addButton(content, "💿  SELECT GAME ISO FILE", false, this::chooseGameIso);
         addButton(content, "◈  TACTICAL HUD & CONTROL LAYOUT", false, this::showControls);
+        addButton(content, "✥  CUSTOMIZE BUTTON APPEARANCE", false, this::showControlCustomization);
         addButton(content, "⚙  GRAPHICS & DEVICE SETTINGS", false, this::showSettings);
         addButton(content, "✚  CONTROL CALIBRATION", false, this::showControls);
 
@@ -198,9 +209,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private String getGameFolderStatus() {
         if (gameTreeUri == null) return "GAME DATA: NOT SELECTED";
-        return hasGameFiles(gameTreeUri)
-            ? "GAME DATA: DEFAULT.XBE + DATA FOUND"
-            : "GAME DATA: FOLDER SELECTED — REQUIRED FILES NOT FOUND";
+        String folder = gameTreeUri == null ? "GAME FOLDER: NOT SELECTED" :
+            (hasGameFiles(gameTreeUri) ? "GAME FOLDER: DEFAULT.XBE + DATA FOUND" : "GAME FOLDER: REQUIRED FILES NOT FOUND");
+        String iso = gameIsoUri == null ? "ISO: NOT SELECTED" : "ISO: " + getDisplayName(gameIsoUri);
+        return folder + "\\n" + iso;
     }
 
     private void chooseGameFolder() {
@@ -210,8 +222,43 @@ public final class MainActivity extends Activity implements SensorEventListener 
         startActivityForResult(intent, REQUEST_GAME_FOLDER);
     }
 
+    private void chooseGameIso() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("*/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, REQUEST_GAME_ISO);
+    }
+
+    private String getDisplayName(Uri uri) {
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) { }
+        finally { if (c != null) c.close(); }
+        return "Selected file";
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_GAME_ISO && resultCode == RESULT_OK && data != null) {
+            Uri uri = data.getData();
+            if (uri != null) {
+                String name = getDisplayName(uri);
+                if (name == null || !name.toLowerCase(java.util.Locale.ROOT).endsWith(".iso")) {
+                    Toast.makeText(this, "Please select an .ISO file", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                try { getContentResolver().takePersistableUriPermission(uri,
+                    data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                gameIsoUri = uri;
+                prefs.edit().putString(KEY_GAME_ISO, uri.toString()).apply();
+                showHome();
+                Toast.makeText(this, "ISO selected. Runtime compatibility still needs to be added.", Toast.LENGTH_LONG).show();
+                return;
+            }
+        }
         if (requestCode == REQUEST_GAME_FOLDER && resultCode == RESULT_OK && data != null) {
             Uri uri = data.getData();
             if (uri != null) {
@@ -256,16 +303,16 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
 
     private void checkGameStart() {
-        if (gameTreeUri == null || !hasGameFiles(gameTreeUri)) {
+        if ((gameTreeUri == null || !hasGameFiles(gameTreeUri)) && gameIsoUri == null) {
             new AlertDialog.Builder(this)
                 .setTitle("Game files not ready")
-                .setMessage("Select the extracted MOH_FILES folder containing DEFAULT.XBE and DATA.")
+                .setMessage("Select either the extracted game folder (DEFAULT.XBE + DATA) or an .ISO file.")
                 .setPositiveButton("OK", null).show();
             return;
         }
         new AlertDialog.Builder(this)
             .setTitle("Game data detected")
-            .setMessage("MISSION DATA VERIFIED. The Android game engine, renderer and audio runtime are still being ported. This build can preview the controls but cannot launch the original mission yet.")
+            .setMessage("GAME SOURCE SELECTED. The Android Xbox-compatible engine, renderer and audio runtime are not integrated yet, so this build cannot launch the original mission. ISO selection is only file detection at this stage.")
             .setPositiveButton("OK", null).show();
     }
 
@@ -372,6 +419,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         playArea.addView(look, new LinearLayout.LayoutParams(0, dp(150), 1));
         root.addView(playArea, new LinearLayout.LayoutParams(-1, dp(112)));
 
+        addButton(root, "✥  EDIT BUTTON STYLE / SIZE / OPACITY", false, this::showControlCustomization);
         addGap(root, 8);
         addActionRow(root, new String[]{"JUMP", "HEAL", "ADRENALINE", "INTERACT"},
             new int[]{1, 2, 3, 4});
@@ -386,6 +434,54 @@ public final class MainActivity extends Activity implements SensorEventListener 
         root.addView(disclaimer);
         scroll.addView(root);
         setContentView(scroll);
+        hideSystemUi();
+    }
+
+    private void showControlCustomization() {
+        LinearLayout root = column();
+        addButton(root, "← BACK TO HUD", false, this::showControls);
+        root.addView(text("CONTROL BUTTON WORKSHOP", 22, white, true));
+        addGap(root, 10);
+        root.addView(text("BUTTON SHAPE", 15, gold, true));
+        String[] styles = {"MILITARY RECTANGLE", "ROUNDED", "SQUARE", "ROUND PILL", "TACTICAL"};
+        int selected = prefs.getInt("button_style", 0);
+        for (int i = 0; i < styles.length; i++) {
+            final int style = i;
+            addButton(root, (selected == i ? "✓  " : "") + styles[i], selected == i, () -> {
+                prefs.edit().putInt("button_style", style).apply();
+                showControlCustomization();
+            });
+        }
+        addGap(root, 8);
+        root.addView(text("BUTTON SIZE", 15, gold, true));
+        SeekBar size = new SeekBar(this);
+        size.setMax(60);
+        size.setProgress(prefs.getInt("button_scale", 100) - 70);
+        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int value, boolean user) { }
+            public void onStartTrackingTouch(SeekBar b) { }
+            public void onStopTrackingTouch(SeekBar b) {
+                prefs.edit().putInt("button_scale", b.getProgress() + 70).apply();
+            }
+        });
+        root.addView(size);
+        addGap(root, 8);
+        root.addView(text("BUTTON TRANSPARENCY / OPACITY", 15, gold, true));
+        SeekBar opacity = new SeekBar(this);
+        opacity.setMax(70);
+        opacity.setProgress(prefs.getInt("button_opacity", 92) - 30);
+        opacity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int value, boolean user) { }
+            public void onStartTrackingTouch(SeekBar b) { }
+            public void onStopTrackingTouch(SeekBar b) {
+                prefs.edit().putInt("button_opacity", b.getProgress() + 30).apply();
+            }
+        });
+        root.addView(opacity);
+        addGap(root, 10);
+        addButton(root, "APPLY TO HUD", true, this::showControls);
+        root.addView(text("Changes are saved automatically on this phone. Button positions and per-button icon editing will be added in a later layout editor.", 12, muted, false));
+        setContentView(root);
         hideSystemUi();
     }
 
@@ -430,7 +526,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 nativeSetAction(actionId, false);
             return true;
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1);
+        int scale = prefs.getInt("button_scale", 100);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(Math.max(34, Math.min(64, 44 * scale / 100))), 1);
         lp.setMargins(dp(2), 0, dp(2), 0);
         row.addView(b, lp);
     }
