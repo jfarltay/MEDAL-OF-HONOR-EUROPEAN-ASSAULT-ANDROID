@@ -1,16 +1,25 @@
-# Android foundation
+# Medal of Honor: European Assault — Android ARM64 Foundation
 
-This is a separate Android bootstrap layer. The existing PC source is not modified by this branch.
+This branch contains the Android-only application foundation. The Windows PC source/build is kept separate and is not modified by this branch.
 
-## Included
-- Landscape immersive Android activity.
-- Generic movement and camera touch pads.
-- Gyroscope sensor forwarding.
-- ARM64 native input bridge.
-- GitHub Actions debug APK workflow.
+## Implemented in this branch
+- Landscape, immersive Android app shell.
+- Android Storage Access Framework folder picker for the user's extracted game directory.
+- Validation for the expected `DEFAULT.XBE` and `DATA/` entries.
+- Touch movement and camera-look pads.
+- Four configurable game-action input events: Jump, Heal, Adrenaline and Interact.
+- Gyroscope forwarding to native ARM64 code.
+- Saved device preferences for 30/60/120 FPS target, Low/Medium/High preset, gyro enable and sensitivity.
+- Native input-state bridge ready for a future engine adapter.
+- GitHub Actions workflow that builds and verifies an ARM64 debug APK.
 
-## Current status
-This is a bootstrap prototype only. It does not yet run the original game. The generated game implementation and Android-compatible runtime/rendering/audio layers are not connected.
+## Not yet implemented — required for a playable game
+This APK is an Android shell and input prototype, not a playable port. The original Xbox `DEFAULT.XBE` is not an Android executable. The generated recompiled game C sources are not present in this repository branch, and the Windows host layer depends on Windows APIs and Direct3D/XInput. The original game renderer, audio, filesystem, threading, save system and platform adapters still need to be ported and connected.
+
+The Android app can verify that the user selected the extracted game-data folder, but it deliberately does not claim that the mission can launch until the real game runtime is integrated.
 
 ## Build
-Run `gradle --no-daemon assembleDebug` from this directory with Android SDK, NDK 27.2.12479018, CMake 3.22.1, and Gradle 8.9 installed.
+GitHub Actions builds the debug APK on pushes to this branch and uploads it as a workflow artifact. It uses JDK 17, Gradle 8.9, Android SDK 35, NDK 27.2.12479018, CMake 3.22.1, and ARM64 only.
+
+## Game data
+Select the extracted `MOH_FILES/` directory in the app. Keep the original ISO and extracted files unchanged. Do not commit copyrighted game assets or the user's game dump to this repository.
