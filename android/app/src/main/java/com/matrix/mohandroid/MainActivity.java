@@ -419,6 +419,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         playArea.addView(look, new LinearLayout.LayoutParams(0, dp(150), 1));
         root.addView(playArea, new LinearLayout.LayoutParams(-1, dp(112)));
 
+        addButton(root, "✥  MOVE BUTTONS / CUSTOM LAYOUT", false, this::showLayoutEditor);
         addButton(root, "✥  EDIT BUTTON STYLE / SIZE / OPACITY", false, this::showControlCustomization);
         addGap(root, 8);
         addActionRow(root, new String[]{"JUMP", "HEAL", "ADRENALINE", "INTERACT"},
@@ -439,6 +440,74 @@ public final class MainActivity extends Activity implements SensorEventListener 
         scroll.addView(root);
         setContentView(scroll);
         hideSystemUi();
+    }
+
+    private void showLayoutEditor() {
+        FrameLayout canvas = new FrameLayout(this);
+        canvas.setBackgroundColor(Color.rgb(9, 13, 18));
+        TextView title = text("CUSTOM HUD LAYOUT  •  DRAG BUTTONS TO MOVE", 16, gold, true);
+        title.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams titleLp = new FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP);
+        canvas.addView(title, titleLp);
+        Button back = button("SAVE & RETURN", true, this::showControls);
+        FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(dp(170), dp(48), Gravity.TOP | Gravity.END);
+        backLp.setMargins(0, dp(58), dp(12), 0);
+        canvas.addView(back, backLp);
+        TextView help = text("Touch and hold a control, then drag it anywhere. Your layout is saved automatically.", 11, muted, false);
+        help.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams helpLp = new FrameLayout.LayoutParams(-1, dp(36), Gravity.BOTTOM);
+        canvas.addView(help, helpLp);
+        setContentView(canvas);
+        hideSystemUi();
+        canvas.post(() -> {
+            String[] names = {"MOVE", "LOOK", "FIRE", "AIM", "RELOAD", "JUMP", "HEAL", "ADRENALINE",
+                "INTERACT", "GRENADE", "CROUCH", "PRONE", "SPRINT", "FLASHLIGHT", "MAP", "PAUSE"};
+            int w = canvas.getWidth(), h = canvas.getHeight();
+            int bw = dp(104), bh = dp(48);
+            int usableH = Math.max(dp(100), h - dp(112));
+            for (int i = 0; i < names.length; i++) {
+                final int index = i;
+                Button item = button(names[i], i == 2, () -> { });
+                item.setTextSize(10);
+                item.setAlpha(0.88f);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(bw, bh);
+                float defaultX = (i % 4) / 3f;
+                float defaultY = (i / 4) / 3f;
+                float nx = prefs.getFloat("hud_x_" + i, defaultX);
+                float ny = prefs.getFloat("hud_y_" + i, defaultY);
+                lp.leftMargin = Math.max(0, Math.min(w - bw, (int)(nx * Math.max(1, w - bw))));
+                lp.topMargin = dp(62) + Math.max(0, Math.min(usableH - bh, (int)(ny * Math.max(1, usableH - bh))));
+                canvas.addView(item, lp);
+                final float[] down = new float[2];
+                final int[] origin = new int[2];
+                item.setOnTouchListener((v, e) -> {
+                    FrameLayout.LayoutParams p = (FrameLayout.LayoutParams)v.getLayoutParams();
+                    if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                        down[0] = e.getRawX(); down[1] = e.getRawY();
+                        origin[0] = p.leftMargin; origin[1] = p.topMargin;
+                        v.setElevation(dp(12));
+                        return true;
+                    }
+                    if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                        int maxX = Math.max(0, canvas.getWidth() - v.getWidth());
+                        int maxY = Math.max(dp(54), canvas.getHeight() - dp(48) - v.getHeight());
+                        p.leftMargin = Math.max(0, Math.min(maxX, origin[0] + (int)(e.getRawX() - down[0])));
+                        p.topMargin = Math.max(dp(54), Math.min(maxY, origin[1] + (int)(e.getRawY() - down[1])));
+                        v.setLayoutParams(p);
+                        return true;
+                    }
+                    if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                        int maxX = Math.max(1, canvas.getWidth() - v.getWidth());
+                        int maxY = Math.max(1, canvas.getHeight() - dp(48) - v.getHeight());
+                        prefs.edit().putFloat("hud_x_" + index, p.leftMargin / (float)maxX)
+                            .putFloat("hud_y_" + index, Math.max(0, p.topMargin - dp(54)) / (float)maxY).apply();
+                        v.setElevation(dp(3));
+                        return true;
+                    }
+                    return true;
+                });
+            }
+        });
     }
 
     private void showControlCustomization() {
