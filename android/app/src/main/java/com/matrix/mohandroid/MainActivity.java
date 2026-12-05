@@ -163,18 +163,35 @@ public final class MainActivity extends Activity implements SensorEventListener 
         LinearLayout content = column();
         content.setPadding(dp(8), dp(8), dp(8), dp(8));
 
-        TextView eyebrow = text("FIELD OPERATIONS  •  ANDROID EDITION", 12, gold, true);
+        FrameLayout hero = new FrameLayout(this);
+        GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{Color.rgb(48, 57, 55), Color.rgb(17, 26, 31), Color.rgb(8, 13, 18)});
+        heroBg.setCornerRadius(dp(18));
+        heroBg.setStroke(dp(1), Color.rgb(151, 119, 68));
+        hero.setBackground(heroBg);
+        LinearLayout heroText = new LinearLayout(this);
+        heroText.setOrientation(LinearLayout.VERTICAL);
+        heroText.setGravity(Gravity.CENTER);
+        heroText.setPadding(dp(18), dp(20), dp(18), dp(20));
+        TextView crest = text("✦  ★  ✦", 30, gold, true);
+        crest.setGravity(Gravity.CENTER);
+        heroText.addView(crest);
+        TextView eyebrow = text("FIELD OPERATIONS  •  ANDROID EDITION", 11, muted, true);
         eyebrow.setGravity(Gravity.CENTER);
-        content.addView(eyebrow);
-        addGap(content, 8);
-
+        heroText.addView(eyebrow);
         TextView title = text("MEDAL OF HONOR", 27, white, true);
         title.setGravity(Gravity.CENTER);
-        content.addView(title);
-        TextView subtitle = text("EUROPEAN ASSAULT", 19, gold, true);
+        heroText.addView(title);
+        TextView subtitle = text("EUROPEAN ASSAULT", 18, gold, true);
         subtitle.setGravity(Gravity.CENTER);
-        content.addView(subtitle);
-        addGap(content, 18);
+        heroText.addView(subtitle);
+        TextView edition = text("TACTICAL MOBILE COMMAND", 10, muted, true);
+        edition.setGravity(Gravity.CENTER);
+        heroText.addView(edition);
+        hero.addView(heroText, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, -2);
+        heroLp.bottomMargin = dp(16);
+        content.addView(hero, heroLp);
 
         TextView campaign = text("OPERATION  •  EUROPEAN THEATRE", 13, gold, true);
         campaign.setGravity(Gravity.CENTER);
