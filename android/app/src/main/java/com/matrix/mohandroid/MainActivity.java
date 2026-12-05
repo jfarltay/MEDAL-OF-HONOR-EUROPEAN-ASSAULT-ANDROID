@@ -124,14 +124,27 @@ public final class MainActivity extends Activity implements SensorEventListener 
             primary ? new int[]{Color.rgb(224, 190, 121), Color.rgb(139, 101, 48)}
                     : new int[]{Color.rgb(53, 62, 70), Color.rgb(22, 29, 36)});
         int buttonStyle = prefs == null ? 0 : prefs.getInt("button_style", 0);
-        float[] corners = {4f, 18f, 0f, 26f, 11f};
-        shape.setCornerRadius(dp(corners[Math.max(0, Math.min(corners.length - 1, buttonStyle))]));
+        float cut = dp(8), round = dp(18), pill = dp(28), square = dp(3);
+        if (buttonStyle == 1) {
+            shape.setCornerRadius(round);
+        } else if (buttonStyle == 2) {
+            shape.setCornerRadius(square);
+        } else if (buttonStyle == 3) {
+            shape.setCornerRadius(pill);
+        } else if (buttonStyle == 4) {
+            shape.setCornerRadii(new float[]{cut,cut, round,round, cut,cut, round,round});
+        } else {
+            shape.setCornerRadii(new float[]{cut,cut, cut,cut, round,round, round,round});
+        }
         shape.setStroke(dp(1), primary ? Color.rgb(238, 210, 154) : Color.rgb(105, 91, 67));
         b.setBackground(shape);
         int opacity = prefs == null ? 100 : prefs.getInt("button_opacity", 92);
         b.setAlpha(Math.max(0.3f, Math.min(1f, opacity / 100f)));
-        b.setMinHeight(dp(50));
+        int scale = prefs == null ? 100 : prefs.getInt("button_scale", 100);
+        b.setMinHeight(dp(Math.max(38, Math.min(68, 50 * scale / 100))));
         b.setElevation(dp(3));
+        b.setPadding(dp(10), dp(4), dp(10), dp(4));
+        b.setLetterSpacing(0.02f);
         b.setOnClickListener(v -> action.run());
         return b;
     }
@@ -573,7 +586,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         root.addView(text("CONTROL BUTTON WORKSHOP", 22, white, true));
         addGap(root, 10);
         root.addView(text("BUTTON SHAPE", 15, gold, true));
-        String[] styles = {"MILITARY RECTANGLE", "ROUNDED", "SQUARE", "ROUND PILL", "TACTICAL"};
+        String[] styles = {"BEVELED MILITARY", "ROUNDED", "SQUARE", "PILL", "ASYMMETRIC TACTICAL"};
         int selected = prefs.getInt("button_style", 0);
         for (int i = 0; i < styles.length; i++) {
             final int style = i;
@@ -610,7 +623,19 @@ public final class MainActivity extends Activity implements SensorEventListener 
         root.addView(opacity);
         addGap(root, 10);
         addButton(root, "APPLY TO HUD", true, this::showControls);
-        root.addView(text("Changes are saved automatically on this phone. Button positions and per-button icon editing will be added in a later layout editor.", 12, muted, false));
+        root.addView(text("Each control now uses its own action icon. Choose a shape above; size and opacity apply to the on-screen controls.", 12, muted, false));
+        addGap(root, 8);
+        root.addView(text("ICON PREVIEW", 15, gold, true));
+        LinearLayout preview = new LinearLayout(this);
+        preview.setOrientation(LinearLayout.HORIZONTAL);
+        String[] previewNames = {"FIRE", "AIM", "RELOAD"};
+        int[] previewIds = {5, 6, 7};
+        for (int i = 0; i < previewNames.length; i++) {
+            Button sample = button(actionIcon(previewIds[i]) + "  " + previewNames[i], i == 0, () -> { });
+            sample.setTextSize(10);
+            preview.addView(sample, new LinearLayout.LayoutParams(0, dp(48), 1));
+        }
+        root.addView(preview);
         setContentView(root);
         hideSystemUi();
     }
@@ -646,8 +671,30 @@ public final class MainActivity extends Activity implements SensorEventListener 
         return pad;
     }
 
+    private String actionIcon(int actionId) {
+        switch (actionId) {
+            case 1: return "⬆";
+            case 2: return "✚";
+            case 3: return "⚡";
+            case 4: return "✋";
+            case 5: return "✦";
+            case 6: return "◎";
+            case 7: return "↻";
+            case 8: return "▾";
+            case 9: return "⌄";
+            case 10: return "✹";
+            case 11: return "➤";
+            case 12: return "☼";
+            case 13: return "▤";
+            case 14: return "▣";
+            case 15: return "⇄";
+            case 16: return "Ⅱ";
+            default: return "•";
+        }
+    }
+
     private void addActionButton(LinearLayout row, String label, int actionId) {
-        Button b = button(label, false, () -> nativeSetAction(actionId, true));
+        Button b = button(actionIcon(actionId) + "  " + label, actionId == 5, () -> nativeSetAction(actionId, true));
         b.setTextSize(10);
         b.setOnTouchListener((v, e) -> {
             int a = e.getActionMasked();
