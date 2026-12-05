@@ -1,21 +1,20 @@
-# MEDAL OF HONOR: EUROPEAN ASSAULT — Android Foundation
+# MEDAL OF HONOR: EUROPEAN ASSAULT — Android ARM64
 
-This repository branch contains the initial Android application foundation.
+Android-only development is in the `android-foundation-0.1` branch.
 
-## Android project
-See [android/README.md](android/README.md).
+## Current Android foundation
+- Full-screen landscape Android app shell.
+- Select and verify the extracted game-data folder (`DEFAULT.XBE` + `DATA/`).
+- Touch movement and camera-look controls.
+- Jump, Heal, Adrenaline and Interact touch events.
+- Gyroscope input bridge.
+- Saved FPS preference (30/60/120), graphics preset and sensitivity.
+- GitHub Actions ARM64 debug APK build.
 
-Current prototype:
-- Landscape immersive Android activity.
-- Generic movement and camera touch pads.
-- Gyroscope sensor forwarding.
-- ARM64 native input bridge.
-- GitHub Actions workflow for a debug bootstrap APK.
+## Build status
+GitHub Actions builds a **foundation APK**, not the complete playable game.
 
-## Important status
-This is **not a playable game build yet**. The original game runtime, generated game implementation, Android graphics/audio/filesystem platform layers, and final input integration are not connected.
+## Important engine requirement
+The Xbox `DEFAULT.XBE` cannot run directly as an Android app. The generated recompiled game source and Android renderer/audio/filesystem/platform integration are not yet in this repository. These are required before a playable Android port can be produced.
 
-The original PC project is not changed by this Android-only branch. Keep PC-specific work separate from Android platform work.
-
-## Build artifact
-The workflow named **Android bootstrap APK** builds a debug APK and uploads it as a workflow artifact. That APK is only a foundation test, not the complete game.
+The PC source/build must remain separate and unchanged. Do not commit copyrighted game ISO or extracted game assets.
