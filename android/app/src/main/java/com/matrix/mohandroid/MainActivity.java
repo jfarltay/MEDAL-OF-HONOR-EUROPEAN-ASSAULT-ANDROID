@@ -333,6 +333,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
 
     private void showControls() {
+        ScrollView scroll = new ScrollView(this);
         LinearLayout root = column();
         addButton(root, "←  BACK TO COMMAND", false, this::showHome);
         TextView heading = text("TACTICAL FIELD HUD", 22, white, true);
@@ -369,7 +370,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         View look = makePad("LOOK / CAMERA", true);
         playArea.addView(move, new LinearLayout.LayoutParams(0, dp(150), 1));
         playArea.addView(look, new LinearLayout.LayoutParams(0, dp(150), 1));
-        root.addView(playArea, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(playArea, new LinearLayout.LayoutParams(-1, dp(112)));
 
         addGap(root, 8);
         addActionRow(root, new String[]{"JUMP", "HEAL", "ADRENALINE", "INTERACT"},
@@ -383,7 +384,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
             10, muted, false);
         disclaimer.setGravity(Gravity.CENTER);
         root.addView(disclaimer);
-        setContentView(root);
+        scroll.addView(root);
+        setContentView(scroll);
         hideSystemUi();
     }
 
