@@ -427,6 +427,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
             new int[]{5, 6, 7, 10});
         addActionRow(root, new String[]{"CROUCH", "PRONE"},
             new int[]{8, 9});
+        addActionRow(root, new String[]{"SPRINT", "FLASHLIGHT", "MAP"},
+            new int[]{11, 12, 13});
+        addActionRow(root, new String[]{"INVENTORY", "SWITCH", "PAUSE"},
+            new int[]{14, 15, 16});
 
         TextView disclaimer = text("HUD COUNTERS ARE PREVIEW VALUES. The original game engine is not connected yet.",
             10, muted, false);
@@ -542,7 +546,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     @Override protected void onPause() {
         if (sensors != null) sensors.unregisterListener(this);
         nativeSetAxes(0f, 0f, 0f, 0f);
-        for (int i = 1; i <= 10; i++) nativeSetAction(i, false);
+        for (int i = 1; i <= 16; i++) nativeSetAction(i, false);
         super.onPause();
     }
 
