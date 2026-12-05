@@ -157,11 +157,44 @@ public final class MainActivity extends Activity implements SensorEventListener 
         root.addView(child, lp);
     }
 
+
+    private boolean isArabic() {
+        return prefs != null && "ar".equals(prefs.getString("language", "en"));
+    }
+
+    private String ui(String english, String arabic) {
+        return isArabic() ? arabic : english;
+    }
+
+    private void toggleLanguage() {
+        prefs.edit().putString("language", isArabic() ? "en" : "ar").apply();
+        showHome();
+    }
+
+    private void animateCinematic(View hero, View crest, View title, TextView ticker) {
+        hero.setAlpha(0f);
+        hero.setTranslationY(dp(18));
+        hero.animate().alpha(1f).translationY(0f).setDuration(850).start();
+        crest.setRotation(-8f);
+        crest.animate().rotation(8f).setDuration(1800).withEndAction(() ->
+            crest.animate().rotation(-8f).setDuration(1800).start()).start();
+        title.setAlpha(0.65f);
+        title.animate().alpha(1f).setDuration(1300).start();
+        ticker.setSelected(true);
+        ticker.setAlpha(0.55f);
+        ticker.animate().alpha(1f).setDuration(1400).start();
+    }
+
     private void showHome() {
         LinearLayout root = column();
         ScrollView scroll = new ScrollView(this);
         LinearLayout content = column();
         content.setPadding(dp(8), dp(8), dp(8), dp(8));
+
+        Button language = button(ui("العربية  |  ENGLISH", "ENGLISH  |  العربية"), false, this::toggleLanguage);
+        LinearLayout.LayoutParams languageLp = new LinearLayout.LayoutParams(-1, dp(42));
+        languageLp.bottomMargin = dp(10);
+        content.addView(language, languageLp);
 
         FrameLayout hero = new FrameLayout(this);
         GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -176,7 +209,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         TextView crest = text("✦  ★  ✦", 30, gold, true);
         crest.setGravity(Gravity.CENTER);
         heroText.addView(crest);
-        TextView eyebrow = text("FIELD OPERATIONS  •  ANDROID EDITION", 11, muted, true);
+        TextView eyebrow = text(ui("FIELD OPERATIONS  •  ANDROID EDITION", "قيادة العمليات الميدانية • إصدار أندرويد"), 11, muted, true);
         eyebrow.setGravity(Gravity.CENTER);
         heroText.addView(eyebrow);
         TextView title = text("MEDAL OF HONOR", 27, white, true);
@@ -185,7 +218,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         TextView subtitle = text("EUROPEAN ASSAULT", 18, gold, true);
         subtitle.setGravity(Gravity.CENTER);
         heroText.addView(subtitle);
-        TextView edition = text("TACTICAL MOBILE COMMAND", 10, muted, true);
+        TextView edition = text(ui("TACTICAL MOBILE COMMAND", "مركز القيادة التكتيكي"), 10, muted, true);
         edition.setGravity(Gravity.CENTER);
         heroText.addView(edition);
         hero.addView(heroText, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
@@ -193,7 +226,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         heroLp.bottomMargin = dp(16);
         content.addView(hero, heroLp);
 
-        TextView campaign = text("OPERATION  •  EUROPEAN THEATRE", 13, gold, true);
+        TextView campaign = text(ui("OPERATION  •  EUROPEAN THEATRE", "العملية • الجبهة الأوروبية"), 13, gold, true);
         campaign.setGravity(Gravity.CENTER);
         addCard(content, campaign);
 
@@ -205,19 +238,27 @@ public final class MainActivity extends Activity implements SensorEventListener 
         homeStatus = text(getGameFolderStatus() + "\n\n" + nativeGetStatus(), 12, muted, false);
         addCard(content, homeStatus);
 
-        addButton(content, "▶  MISSION BRIEFING / START CHECK", true, this::checkGameStart);
-        addButton(content, "▣  SELECT GAME DATA FOLDER", false, this::chooseGameFolder);
-        addButton(content, "💿  SELECT GAME ISO FILE", false, this::chooseGameIso);
-        addButton(content, "◈  TACTICAL HUD & CONTROL LAYOUT", false, this::showControls);
-        addButton(content, "✥  CUSTOMIZE BUTTON APPEARANCE", false, this::showControlCustomization);
-        addButton(content, "⚙  GRAPHICS & DEVICE SETTINGS", false, this::showSettings);
-        addButton(content, "✚  CONTROL CALIBRATION", false, this::showControls);
+        addButton(content, ui("▶  MISSION BRIEFING / START CHECK", "▶  إحاطة المهمة / فحص التشغيل"), true, this::checkGameStart);
+        addButton(content, ui("▣  SELECT GAME DATA FOLDER", "▣  اختيار مجلد ملفات اللعبة"), false, this::chooseGameFolder);
+        addButton(content, ui("💿  SELECT GAME ISO FILE", "💿  اختيار ملف اللعبة ISO"), false, this::chooseGameIso);
+        addButton(content, ui("◈  TACTICAL HUD & CONTROL LAYOUT", "◈  واجهة اللعب وتخطيط الأزرار"), false, this::showControls);
+        addButton(content, ui("✥  CUSTOMIZE BUTTON APPEARANCE", "✥  تخصيص شكل أزرار التحكم"), false, this::showControlCustomization);
+        addButton(content, ui("⚙  GRAPHICS & DEVICE SETTINGS", "⚙  إعدادات الرسومات والجهاز"), false, this::showSettings);
+        addButton(content, ui("✚  CONTROL CALIBRATION", "✚  معايرة أزرار التحكم"), false, this::showControls);
 
         TextView note = text(
-            "Current build: Android app foundation. The original game runtime is not connected yet.",
+            ui("Current build: Android app foundation. The original game runtime is not connected yet.", "الإصدار الحالي: أساس تطبيق أندرويد. محرك اللعبة الأصلي لم يُدمج بعد."),
             12, muted, false);
         note.setGravity(Gravity.CENTER);
         content.addView(note);
+        TextView ticker = text(ui("EUROPEAN FRONT  •  FIELD REPORT  •  OPERATION IN PROGRESS  •  ", "الجبهة الأوروبية • تقرير ميداني • العملية مستمرة • "), 11, gold, true);
+        ticker.setSingleLine(true);
+        ticker.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+        ticker.setMarqueeRepeatLimit(-1);
+        LinearLayout.LayoutParams tickerLp = new LinearLayout.LayoutParams(-1, dp(30));
+        tickerLp.bottomMargin = dp(8);
+        content.addView(ticker, tickerLp);
+        animateCinematic(hero, crest, title, ticker);
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
@@ -225,9 +266,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
 
     private String getGameFolderStatus() {
-        String folder = gameTreeUri == null ? "GAME FOLDER: NOT SELECTED" :
-            (hasGameFiles(gameTreeUri) ? "GAME FOLDER: DEFAULT.XBE + DATA FOUND" : "GAME FOLDER: REQUIRED FILES NOT FOUND");
-        String iso = gameIsoUri == null ? "ISO: NOT SELECTED" : "ISO: " + getDisplayName(gameIsoUri);
+        String folder = gameTreeUri == null ? ui("GAME FOLDER: NOT SELECTED", "مجلد اللعبة: غير محدد") :
+            (hasGameFiles(gameTreeUri) ? ui("GAME FOLDER: DEFAULT.XBE + DATA FOUND", "مجلد اللعبة: تم العثور على DEFAULT.XBE و DATA") : ui("GAME FOLDER: REQUIRED FILES NOT FOUND", "مجلد اللعبة: الملفات المطلوبة غير موجودة"));
+        String iso = gameIsoUri == null ? ui("ISO: NOT SELECTED", "ملف ISO: غير محدد") : "ISO: " + getDisplayName(gameIsoUri);
         return folder + "\n" + iso;
     }
 
