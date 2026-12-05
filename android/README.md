@@ -23,3 +23,7 @@ GitHub Actions builds the debug APK on pushes to this branch and uploads it as a
 
 ## Game data
 Select the extracted `MOH_FILES/` directory in the app. Keep the original ISO and extracted files unchanged. Do not commit copyrighted game assets or the user's game dump to this repository.
+
+
+## CI note
+The workflow uses the Android SDK preinstalled on the GitHub-hosted Ubuntu runner and invokes `sdkmanager` directly to avoid requesting the removed legacy `tools` package.
