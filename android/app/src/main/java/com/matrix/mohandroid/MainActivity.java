@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -113,8 +114,15 @@ public final class MainActivity extends Activity implements SensorEventListener 
         b.setAllCaps(false);
         b.setTextSize(15);
         b.setTextColor(primary ? Color.BLACK : white);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary ? gold : panel2));
+        GradientDrawable shape = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            primary ? new int[]{Color.rgb(224, 190, 121), Color.rgb(139, 101, 48)}
+                    : new int[]{Color.rgb(53, 62, 70), Color.rgb(22, 29, 36)});
+        shape.setCornerRadius(dp(8));
+        shape.setStroke(dp(1), primary ? Color.rgb(238, 210, 154) : Color.rgb(105, 91, 67));
+        b.setBackground(shape);
         b.setMinHeight(dp(50));
+        b.setElevation(dp(3));
         b.setOnClickListener(v -> action.run());
         return b;
     }
@@ -146,7 +154,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         LinearLayout content = column();
         content.setPadding(dp(8), dp(8), dp(8), dp(8));
 
-        TextView eyebrow = text("ANDROID ARM64 PROJECT", 12, gold, true);
+        TextView eyebrow = text("FIELD OPERATIONS  •  ANDROID EDITION", 12, gold, true);
         eyebrow.setGravity(Gravity.CENTER);
         content.addView(eyebrow);
         addGap(content, 8);
@@ -159,13 +167,23 @@ public final class MainActivity extends Activity implements SensorEventListener 
         content.addView(subtitle);
         addGap(content, 18);
 
-        homeStatus = text(getGameFolderStatus() + "\n\n" + nativeGetStatus(), 13, muted, false);
+        TextView campaign = text("OPERATION  •  EUROPEAN THEATRE", 13, gold, true);
+        campaign.setGravity(Gravity.CENTER);
+        addCard(content, campaign);
+
+        TextView stats = text("HEALTH  100     AMMO  30 / 90     GRENADES  2\nMISSION STATUS  •  DATA CHECK REQUIRED",
+            14, white, true);
+        stats.setGravity(Gravity.CENTER);
+        addCard(content, stats);
+
+        homeStatus = text(getGameFolderStatus() + "\n\n" + nativeGetStatus(), 12, muted, false);
         addCard(content, homeStatus);
 
-        addButton(content, "SELECT GAME DATA FOLDER", true, this::chooseGameFolder);
-        addButton(content, "CONTROL LAYOUT PREVIEW", false, this::showControls);
-        addButton(content, "GRAPHICS & DEVICE SETTINGS", false, this::showSettings);
-        addButton(content, "CHECK GAME START", false, this::checkGameStart);
+        addButton(content, "▶  MISSION BRIEFING / START CHECK", true, this::checkGameStart);
+        addButton(content, "▣  SELECT GAME DATA FOLDER", false, this::chooseGameFolder);
+        addButton(content, "◈  TACTICAL HUD & CONTROL LAYOUT", false, this::showControls);
+        addButton(content, "⚙  GRAPHICS & DEVICE SETTINGS", false, this::showSettings);
+        addButton(content, "✚  CONTROL CALIBRATION", false, this::showControls);
 
         TextView note = text(
             "Current build: Android app foundation. The original game runtime is not connected yet.",
@@ -247,7 +265,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }
         new AlertDialog.Builder(this)
             .setTitle("Game data detected")
-            .setMessage("The extracted Xbox game files are present. The Android game runtime and renderer are not connected in this build, so a playable mission cannot start yet.")
+            .setMessage("MISSION DATA VERIFIED. The Android game engine, renderer and audio runtime are still being ported. This build can preview the controls but cannot launch the original mission yet.")
             .setPositiveButton("OK", null).show();
     }
 
@@ -316,31 +334,67 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private void showControls() {
         LinearLayout root = column();
-        addButton(root, "BACK", false, this::showHome);
-        root.addView(text("TOUCH CONTROL LAYOUT", 21, white, true));
-        root.addView(text("Preview only — input is forwarded to the native bridge, but no game runtime consumes it yet.",
-            12, muted, false));
-        addGap(root, 12);
+        addButton(root, "←  BACK TO COMMAND", false, this::showHome);
+        TextView heading = text("TACTICAL FIELD HUD", 22, white, true);
+        heading.setGravity(Gravity.CENTER);
+        root.addView(heading);
+        TextView subtitle = text("WWII FIELD EQUIPMENT  •  TOUCH + GYROSCOPE", 11, gold, true);
+        subtitle.setGravity(Gravity.CENTER);
+        root.addView(subtitle);
+        addGap(root, 8);
+
+        LinearLayout counters = new LinearLayout(this);
+        counters.setOrientation(LinearLayout.HORIZONTAL);
+        counters.setGravity(Gravity.CENTER);
+        String[] labels = {"✚ 100", "▮ 30 / 90", "◉ 2", "★ 0"};
+        for (String label : labels) {
+            TextView stat = text(label, 14, white, true);
+            stat.setGravity(Gravity.CENTER);
+            stat.setBackgroundColor(panel2);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(42), 1);
+            lp.setMargins(dp(3), 0, dp(3), 0);
+            counters.addView(stat, lp);
+        }
+        root.addView(counters);
+        addGap(root, 8);
+
+        TextView mission = text("OBJECTIVE  •  REACH THE CHURCH", 13, gold, true);
+        mission.setGravity(Gravity.CENTER);
+        addCard(root, mission);
 
         LinearLayout playArea = new LinearLayout(this);
         playArea.setOrientation(LinearLayout.HORIZONTAL);
         playArea.setGravity(Gravity.CENTER);
         View move = makePad("MOVE", false);
-        View look = makePad("LOOK", true);
-        playArea.addView(move, new LinearLayout.LayoutParams(0, dp(230), 1));
-        playArea.addView(look, new LinearLayout.LayoutParams(0, dp(230), 1));
+        View look = makePad("LOOK / CAMERA", true);
+        playArea.addView(move, new LinearLayout.LayoutParams(0, dp(150), 1));
+        playArea.addView(look, new LinearLayout.LayoutParams(0, dp(150), 1));
         root.addView(playArea, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setGravity(Gravity.CENTER);
-        addActionButton(actions, "JUMP", 1);
-        addActionButton(actions, "HEAL", 2);
-        addActionButton(actions, "ADRENALINE", 3);
-        addActionButton(actions, "INTERACT", 4);
-        root.addView(actions);
+        addGap(root, 8);
+        addActionRow(root, new String[]{"JUMP", "HEAL", "ADRENALINE", "INTERACT"},
+            new int[]{1, 2, 3, 4});
+        addActionRow(root, new String[]{"FIRE", "AIM", "RELOAD", "GRENADE"},
+            new int[]{5, 6, 7, 10});
+        addActionRow(root, new String[]{"CROUCH", "PRONE"},
+            new int[]{8, 9});
+
+        TextView disclaimer = text("HUD COUNTERS ARE PREVIEW VALUES. The original game engine is not connected yet.",
+            10, muted, false);
+        disclaimer.setGravity(Gravity.CENTER);
+        root.addView(disclaimer);
         setContentView(root);
         hideSystemUi();
+    }
+
+    private void addActionRow(LinearLayout root, String[] labels, int[] ids) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        for (int i = 0; i < labels.length; i++) addActionButton(row, labels[i], ids[i]);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(48));
+        lp.bottomMargin = dp(5);
+        root.addView(row, lp);
     }
 
     private View makePad(String label, boolean look) {
@@ -389,7 +443,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     @Override protected void onPause() {
         if (sensors != null) sensors.unregisterListener(this);
         nativeSetAxes(0f, 0f, 0f, 0f);
-        for (int i = 1; i <= 4; i++) nativeSetAction(i, false);
+        for (int i = 1; i <= 10; i++) nativeSetAction(i, false);
         super.onPause();
     }
 
