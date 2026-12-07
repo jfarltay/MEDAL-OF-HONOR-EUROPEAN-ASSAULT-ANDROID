@@ -11,6 +11,9 @@ on:
       - '**/*.java'
       - '**/*.kt'
       - '**/*.cpp'
+      - '**/*.xml'
+      - '**/*.png'
+      - '**/*.webp'
       - '**/*.h'
       - '.github/workflows/android-arm64.yml'
 
