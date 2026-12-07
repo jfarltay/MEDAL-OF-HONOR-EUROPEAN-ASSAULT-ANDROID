@@ -3,74 +3,107 @@ package com.matrix.moh;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
-import java.util.Locale;
 
-/** Standalone touch-input test surface. It is not connected to game code yet. */
+/** Responsive multitouch HUD prototype. Engine callbacks are intentionally isolated for later wiring. */
 public class InputTestView extends View {
-  private final Paint p = new Paint(3);
-  private float stickX, stickY, knobX, knobY;
-  private float lookX, lookY;
-  private boolean fire, aim, jump, crouch, sprint, interact;
-  private String active = "NONE";
-  private final float density;
-  public InputTestView(Context c) { super(c); density=getResources().getDisplayMetrics().density; setFocusable(true); }
-  private float dp(float v){ return v*density; }
-  private void circle(Canvas c,float x,float y,float r,int color,Paint.Style style,float sw){
-    p.setColor(color);p.setStyle(style);p.setStrokeWidth(dp(sw));c.drawCircle(x,y,r,p);
+  public interface InputListener {
+    void onMove(float x, float y);
+    void onLook(float x, float y);
+    void onButton(String name, boolean pressed);
   }
-  private void label(Canvas c,String s,float x,float y,int size,int color){
-    p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTextSize(dp(size));p.setTextAlign(Paint.Align.CENTER);c.drawText(s,x,y,p);
+  private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final float density;
+  private int movePointer=-1, lookPointer=-1;
+  private float baseX,baseY,knobX,knobY,lookDX,lookDY;
+  private final String[] names={"FIRE","AIM","JUMP","CROUCH","SPRINT","USE"};
+  private final int[] glyph={0,1,2,3,4,5};
+  private final boolean[] pressed=new boolean[6];
+  private final float[] bx=new float[6], by=new float[6];
+  private InputListener listener;
+  private float radius;
+  public InputTestView(Context c){super(c);density=getResources().getDisplayMetrics().density;setFocusable(true);}
+  public void setInputListener(InputListener l){listener=l;}
+  private float dp(float v){return v*density;}
+  private void fill(int color){p.setColor(color);p.setStyle(Paint.Style.FILL);p.setStrokeWidth(dp(2));}
+  private void stroke(int color,float width){p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(width));p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);}
+  private void line(Canvas c,float x1,float y1,float x2,float y2){c.drawLine(x1,y1,x2,y2,p);}
+  private void circle(Canvas c,float x,float y,float r){c.drawCircle(x,y,r,p);}
+  private void drawButton(Canvas c,int i){
+    float r=radius;
+    fill(pressed[i]?0xffb77c36:0xff292d31);circle(c,bx[i],by[i],r);
+    stroke(pressed[i]?0xffffd28a:0xffbd9256,2);circle(c,bx[i],by[i],r);
+    stroke(0xffe8d7b8,3);
+    float x=bx[i],y=by[i],s=r*.42f;
+    switch(glyph[i]){
+      case 0: // muzzle / fire
+        Path flame=new Path();flame.moveTo(x,y-s);flame.lineTo(x+s*.35f,y-s*.25f);flame.lineTo(x+s*.15f,y);flame.lineTo(x+s*.55f,y+s*.2f);flame.lineTo(x,y+s);flame.lineTo(x-s*.5f,y+s*.15f);flame.close();c.drawPath(flame,p);break;
+      case 1: // aim reticle
+        circle(c,x,y,s*.48f);line(c,x-s,y,x-s*.48f,y);line(c,x+s*.48f,y,x+s,y);line(c,x,y-s,x,y-s*.48f);line(c,x,y+s*.48f,x,y+s);break;
+      case 2: // jump arrow
+        line(c,x,y+s,x,y-s);line(c,x,y-s,x-s*.55f,y-s*.35f);line(c,x,y-s,x+s*.55f,y-s*.35f);break;
+      case 3: // crouch chevron
+        line(c,x-s,y-s*.3f,x,y+s*.35f);line(c,x,y+s*.35f,x+s,y-s*.3f);line(c,x-s*.65f,y+s*.65f,x+s*.65f,y+s*.65f);break;
+      case 4: // sprint speed lines
+        line(c,x-s,y-s*.55f,x+s*.2f,y-s*.55f);line(c,x-s*.8f,y,x+s*.45f,y);line(c,x-s,y+s*.55f,x+s*.2f,y+s*.55f);line(c,x+s*.2f,y-s*.55f,x+s,y);line(c,x+s,y,x+s*.2f,y+s*.55f);break;
+      case 5: // hand/use
+        c.drawRoundRect(new RectF(x-s*.45f,y-s*.55f,x+s*.45f,y+s*.55f),dp(5),dp(5),p);line(c,x,y-s*.3f,x,y+s*.25f);line(c,x-s*.22f,y,x+s*.22f,y);break;
+    }
+    fill(0xffeee5d5);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(9));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);c.drawText(names[i],x,y+r+dp(13),p);
+  }
+  @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){
+    radius=Math.max(dp(24),Math.min(dp(34),Math.min(w,h)*.075f));
+    float left=w*.62f, top=h*.28f;
+    bx[0]=w-dp(65);by[0]=h-dp(68); // FIRE
+    bx[1]=w-dp(145);by[1]=h-dp(128); // AIM
+    bx[2]=w-dp(65);by[2]=h-dp(190); // JUMP
+    bx[3]=w-dp(145);by[3]=h-dp(258); // CROUCH
+    bx[4]=dp(68);by[4]=dp(58); // SPRINT
+    bx[5]=dp(155);by[5]=dp(58); // USE
+    baseX=dp(100);baseY=h-dp(105);knobX=baseX;knobY=baseY;
   }
   @Override protected void onDraw(Canvas c){
-    super.onDraw(c); c.drawColor(0xff101318);
-    float w=getWidth(),h=getHeight(),baseX=dp(112),baseY=h-dp(112),r=dp(66);
-    p.setColor(0xff20252b);p.setStyle(Paint.Style.FILL);c.drawRoundRect(new RectF(dp(16),dp(16),w-dp(16),h-dp(16)),dp(18),dp(18),p);
-    label(c,"TOUCH CONTROL TEST  •  ENGINE NOT CONNECTED",w/2,dp(42),13,0xffc18a43);
-    circle(c,baseX,baseY,r,0xff343a40,Paint.Style.STROKE,3);
-    circle(c,baseX,baseY,dp(12),0xff77736a,Paint.Style.STROKE,2);
-    circle(c,knobX==0?baseX:knobX,knobY==0?baseY:knobY,dp(25),0xffc18a43,Paint.Style.FILL,1);
-    label(c,"MOVE",baseX,baseY+r+dp(25),11,0xffe8d7b8);
-    float bx=w-dp(100),by=h-dp(105);
-    drawButton(c,"FIRE",bx,by,fire);drawButton(c,"AIM",bx-dp(95),by-dp(78),aim);
-    drawButton(c,"JUMP",bx-dp(5),by-dp(165),jump);drawButton(c,"CROUCH",bx-dp(105),by-dp(245),crouch);
-    drawButton(c,"SPRINT",dp(95),dp(95),sprint);drawButton(c,"USE",dp(205),dp(95),interact);
-    label(c,String.format(Locale.US,"LOOK Δ  X: %.2f   Y: %.2f",lookX,lookY),w/2,h-dp(24),12,0xffd8d0c1);
-    label(c,"Hold left stick to move • drag right side to look",w/2,dp(72),11,0xffa9a9a9);
-    label(c,"ACTIVE: "+active,w/2,dp(96),11,0xffc18a43);
+    super.onDraw(c);c.drawColor(0xff101318);
+    fill(0xff20252b);c.drawRoundRect(new RectF(dp(8),dp(8),getWidth()-dp(8),getHeight()-dp(8)),dp(16),dp(16),p);
+    fill(0xffc18a43);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(12));c.drawText("TOUCH HUD TEST  •  ENGINE CONNECTION PENDING",getWidth()/2f,dp(28),p);
+    stroke(0xff82745e,2);circle(c,baseX,baseY,dp(57));fill(0xff343a40);circle(c,knobX,knobY,dp(23));
+    stroke(0xffd0a15f,2);circle(c,knobX,knobY,dp(23));
+    for(int i=0;i<names.length;i++)drawButton(c,i);
+    fill(0xffd8d0c1);p.setTextSize(dp(11));c.drawText("LOOK  "+(int)lookDX+" / "+(int)lookDY,getWidth()*.53f,getHeight()-dp(18),p);
   }
-  private void drawButton(Canvas c,String s,float x,float y,boolean on){
-    circle(c,x,y,dp(31),on?0xffb77c36:0xff41464c,Paint.Style.FILL,1);
-    label(c,s,x,y+dp(4),10,0xffffffff);
+  private int buttonAt(float x,float y){for(int i=0;i<bx.length;i++)if(Math.hypot(x-bx[i],y-by[i])<=radius*1.35f)return i;return -1;}
+  private void setButton(int i,boolean value){if(i<0||pressed[i]==value)return;pressed[i]=value;if(listener!=null)listener.onButton(names[i],value);}
+  private void updatePointer(MotionEvent e,int index){
+    int id=e.getPointerId(index);float x=e.getX(index),y=e.getY(index);
+    if(id==movePointer){
+      float dx=x-baseX,dy=y-baseY,limit=dp(48),len=(float)Math.hypot(dx,dy);
+      if(len>limit){dx*=limit/len;dy*=limit/len;}
+      knobX=baseX+dx;knobY=baseY+dy;
+      if(listener!=null)listener.onMove(dx/limit,dy/limit);
+    }else if(id==lookPointer){lookDX=x;lookDY=y;if(listener!=null)listener.onLook(x,y);}
   }
   @Override public boolean onTouchEvent(MotionEvent e){
-    float x=e.getX(),y=e.getY(),w=getWidth(),h=getHeight();
-    int a=e.getActionMasked();
-    if(a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_POINTER_DOWN){
-      if(x<w*0.42f){stickX=x;stickY=y;knobX=x;knobY=y;active="MOVE";}
-      else {lookX=0;lookY=0;active="LOOK";}
-    } else if(a==MotionEvent.ACTION_MOVE){
-      for(int i=0;i<e.getPointerCount();i++){
-        float px=e.getX(i),py=e.getY(i);
-        if(px<w*0.42f){float dx=px-stickX,dy=py-stickY,lim=dp(55),len=(float)Math.hypot(dx,dy);if(len>lim){dx*=lim/len;dy*=lim/len;}knobX=stickX+dx;knobY=stickY+dy;}
-        else {lookX=px-w*0.72f;lookY=py-h*0.5f;}
+    int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);
+    if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
+      float x=e.getX(index),y=e.getY(index);int b=buttonAt(x,y);
+      if(b>=0)setButton(b,true);
+      else if(x<getWidth()*.42f&&movePointer==-1){movePointer=id;baseX=x;baseY=y;knobX=x;knobY=y;}
+      else if(lookPointer==-1){lookPointer=id;lookDX=0;lookDY=0;}
+    }else if(action==MotionEvent.ACTION_MOVE){
+      for(int i=0;i<e.getPointerCount();i++)updatePointer(e,i);
+      for(int i=0;i<names.length;i++)if(pressed[i]){
+        boolean still=false;for(int j=0;j<e.getPointerCount();j++)if(buttonAt(e.getX(j),e.getY(j))==i)still=true;
+        if(!still)setButton(i,false);
       }
-    } else if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP||a==MotionEvent.ACTION_CANCEL){
-      if(x<w*0.42f){knobX=stickX=0;knobY=stickY=0;}
-      else {lookX=0;lookY=0;}
-      if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)active="NONE";
-    }
-    // Simple test toggles: tap named areas to verify button hit regions.
-    if(a==MotionEvent.ACTION_UP){
-      float bx=w-dp(100),by=h-dp(105);
-      fire=near(x,y,bx,by);aim=near(x,y,bx-dp(95),by-dp(78));
-      jump=near(x,y,bx-dp(5),by-dp(165));crouch=near(x,y,bx-dp(105),by-dp(245));
-      sprint=near(x,y,dp(95),dp(95));interact=near(x,y,dp(205),dp(95));
-      if(!fire&&!aim&&!jump&&!crouch&&!sprint&&!interact){fire=aim=jump=crouch=sprint=interact=false;}
+    }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP||action==MotionEvent.ACTION_CANCEL){
+      if(id==movePointer){movePointer=-1;knobX=baseX;knobY=baseY;if(listener!=null)listener.onMove(0,0);}
+      if(id==lookPointer){lookPointer=-1;lookDX=lookDY=0;if(listener!=null)listener.onLook(0,0);}
+      int b=buttonAt(e.getX(index),e.getY(index));if(b>=0)setButton(b,false);
+      if(action==MotionEvent.ACTION_CANCEL){movePointer=lookPointer=-1;for(int i=0;i<names.length;i++)setButton(i,false);}
     }
     invalidate();return true;
   }
-  private boolean near(float x,float y,float cx,float cy){return Math.hypot(x-cx,y-cy)<dp(42);}
 }
