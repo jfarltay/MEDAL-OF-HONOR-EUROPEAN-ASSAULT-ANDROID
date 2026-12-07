@@ -1,0 +1,85 @@
+name: Android ARM64 build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - android-mobile-build
+    paths:
+      - '**/*.gradle'
+      - '**/*.gradle.kts'
+      - '**/*.java'
+      - '**/*.kt'
+      - '**/*.cpp'
+      - '**/*.h'
+      - '.github/workflows/android-arm64.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Locate Android Gradle project
+        id: locate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f ./gradlew ]]; then
+            echo "gradle_cmd=./gradlew" >> "$GITHUB_OUTPUT"
+          elif [[ -f ./gradle/wrapper/gradle-wrapper.properties ]]; then
+            echo "gradle_cmd=gradle" >> "$GITHUB_OUTPUT"
+          elif find . -maxdepth 4 \( -name build.gradle -o -name build.gradle.kts \) -print -quit | grep -q .; then
+            echo "gradle_cmd=gradle" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::No Gradle Android project or Gradle wrapper found. This branch currently lacks the Android build files."
+            exit 1
+          fi
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build packages
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          GRADLE_CMD="${{ steps.locate.outputs.gradle_cmd }}"
+          if [[ "$GRADLE_CMD" == "./gradlew" ]]; then
+            chmod +x ./gradlew
+            ./gradlew --no-daemon clean assembleDebug
+          else
+            gradle --no-daemon clean assembleDebug
+          fi
+
+      - name: Verify ARM64 native configuration
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find . -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)
+          test -n "$APK"
+          echo "APK=$APK"
+          if command -v apkanalyzer >/dev/null 2>&1; then
+            apkanalyzer apk summary "$APK"
+          fi
+
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOH-European-Assault-Android-debug
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
