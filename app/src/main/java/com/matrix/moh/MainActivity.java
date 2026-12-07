@@ -36,6 +36,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     sensorManager=(SensorManager)getSystemService(SENSOR_SERVICE);
     rotationSensor=sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
     if(rotationSensor==null) rotationSensor=sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+    NativeEngineBridge.initialize();
     immersive(); buildHome();
   }
   private GradientDrawable panel(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);d.setStroke(1,0xff51432f);return d;}
@@ -60,7 +61,7 @@ public class MainActivity extends Activity implements SensorEventListener {
 
   private void showSettings(){
     root.removeAllViews();TextView title=text("MOBILE SETTINGS",25,0xffeee5d5,true);title.setPadding(0,10,0,18);root.addView(title);
-    TextView info=text("Input testing is active as a standalone demo. Game-engine control mapping is still pending.",14,0xffc7c7c7,false);info.setPadding(0,0,0,18);root.addView(info);
+    TextView info=text("Input testing is active. Native host: "+NativeEngineBridge.status(),14,0xffc7c7c7,false);info.setPadding(0,0,0,18);root.addView(info);
     String gyro=rotationSensor==null?"Gyroscope/rotation sensor: not available":"Gyroscope/rotation sensor: detected ("+rotationSensor.getName()+")";
     for(String line:new String[]{"Graphics preset: Auto — engine pending","Frame rate: device display target — engine pending",gyro,"Touch layout test: available","Audio output: Android backend pending"}){
       TextView row=text(line,14,0xffe5d9c7,false);row.setPadding(14,15,14,15);row.setBackground(panel(0xff202328,14));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=10;root.addView(row,lp);
@@ -73,7 +74,13 @@ public class MainActivity extends Activity implements SensorEventListener {
     stopGyro(); LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(12,8,12,8);page.setBackgroundColor(0xff101318);
     TextView title=text("TOUCH + MOTION INPUT TEST",17,0xffc18a43,true);title.setGravity(Gravity.CENTER);page.addView(title);
     gyroStatus=text(rotationSensor==null?"No compatible rotation sensor found":"Waiting for sensor readings…",12,0xffe5d9c7,false);gyroStatus.setGravity(Gravity.CENTER);page.addView(gyroStatus);
-    InputTestView pad=new InputTestView(this);page.addView(pad,new LinearLayout.LayoutParams(-1,0,1));
+    InputTestView pad=new InputTestView(this);
+    pad.setInputListener(new InputTestView.InputListener(){
+      @Override public void onMove(float x,float y){NativeEngineBridge.setMove(x,y);}
+      @Override public void onLook(float x,float y){NativeEngineBridge.setLook(x,y);}
+      @Override public void onButton(String name,boolean pressed){NativeEngineBridge.setButton(name,pressed);}
+    });
+    page.addView(pad,new LinearLayout.LayoutParams(-1,0,1));
     Button back=action("BACK");page.addView(back);back.setOnClickListener(v->{stopGyro();buildHome();});
     setContentView(page);startGyro();
   }
@@ -88,7 +95,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
   @Override protected void onPause(){stopGyro();super.onPause();}
   @Override protected void onResume(){super.onResume();}
-  @Override protected void onDestroy(){stopGyro();super.onDestroy();}
+  @Override protected void onDestroy(){stopGyro();NativeEngineBridge.shutdown();super.onDestroy();}
 
   private void pickFolder(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_GAME);}
   private boolean[] inspectGameFolder(Uri treeUri){
