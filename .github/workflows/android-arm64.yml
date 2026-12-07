@@ -72,7 +72,7 @@ jobs:
           GRADLE_CMD="${{ steps.locate.outputs.gradle_cmd }}"
           if [[ "$GRADLE_CMD" == "./gradlew" ]]; then
             chmod +x ./gradlew
-            ./gradlew --no-daemon clean assembleDebug
+            ./gradlew --no-daemon clean assembleDebug assembleRelease
           else
             gradle --no-daemon clean assembleDebug
           fi
@@ -88,6 +88,26 @@ jobs:
           if command -v apkanalyzer >/dev/null 2>&1; then
             apkanalyzer apk summary "$APK"
           fi
+
+      - name: Verify release APK
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find . -path '*/build/outputs/apk/release/*.apk' -type f | head -n 1)
+          test -n "$APK"
+          echo "Release APK generated: $APK"
+          if command -v apkanalyzer >/dev/null 2>&1; then
+            apkanalyzer apk summary "$APK"
+          fi
+
+      - name: Upload release APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOH-European-Assault-Android-release-unsigned
+          path: '**/build/outputs/apk/release/*.apk'
+          if-no-files-found: error
 
       - name: Upload debug APK
         if: success()
