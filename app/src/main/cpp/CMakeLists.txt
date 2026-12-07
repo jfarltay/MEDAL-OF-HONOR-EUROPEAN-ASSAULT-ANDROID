@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(moh_android_bridge LANGUAGES CXX)
+add_library(moh_android_bridge SHARED native_bridge.cpp)
+find_library(log-lib log)
+target_link_libraries(moh_android_bridge ${log-lib})
