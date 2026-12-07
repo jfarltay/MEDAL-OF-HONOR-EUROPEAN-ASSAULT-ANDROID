@@ -65,6 +65,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     for(String line:new String[]{"Graphics preset: Auto — engine pending","Frame rate: device display target — engine pending",gyro,"Touch layout test: available","Audio output: Android backend pending"}){
       TextView row=text(line,14,0xffe5d9c7,false);row.setPadding(14,15,14,15);row.setBackground(panel(0xff202328,14));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=10;root.addView(row,lp);
     }
+    Button audio=action("TEST ANDROID AUDIO OUTPUT");root.addView(audio);audio.setOnClickListener(v->new Thread(()->{try{AudioOutputTest.playTone();runOnUiThread(()->Toast.makeText(this,"Android audio output test completed",Toast.LENGTH_SHORT).show());}catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Audio test failed: "+ex.getMessage(),Toast.LENGTH_LONG).show());}}).start());
     Button back=action("BACK TO MAIN MENU");root.addView(back);back.setOnClickListener(v->buildHome());
   }
 
